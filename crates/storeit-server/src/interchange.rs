@@ -510,7 +510,7 @@ async fn restore_merge(
     let timestamp = chrono::Utc::now().format("%Y%m%d%H%M%S").to_string();
     for mut g in data.groups {
         g.id = remap_id(&remap, g.id);
-        g.name = format!("{} (merged-{})", g.name, &timestamp);
+        g.name = format!("{} (merged-{})", g.name, timestamp);
         state.group_repo.insert_raw(&g).await?;
         progress.inc_progress();
     }

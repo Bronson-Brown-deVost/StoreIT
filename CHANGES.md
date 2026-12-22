@@ -2,6 +2,16 @@
 
 All notable changes to StoreIT are documented in this file.
 
+## [Unreleased]
+
+### Added
+- Nix dev shell (`flake.nix`) with the full Rust, sqlx-cli and Node toolchain
+
+### Changed
+- sqlx 0.8 → 0.9 (offline query cache in `.sqlx/` regenerated); minimum Rust is now 1.94
+- Dependencies are optimised in dev builds (`[profile.dev.package."*"] opt-level = 2`)
+- async-trait 0.1.89 → 0.1.92 (avoids clippy `double_must_use` errors on newer toolchains)
+
 ## [0.2.2] — 2026-12-22
 
 ### Fixed

@@ -12,7 +12,7 @@ members = [
 [workspace.package]
 version = "0.2.2"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.94"
 license = "MIT"
 
 [workspace.dependencies]
@@ -24,3 +24,9 @@ thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 tracing = "0.1"
 uuid = { version = "1", features = ["v4", "serde"] }
+
+# Dependencies (including proc-macros like sqlx-macros) are optimised in dev builds:
+# they rarely change and sccache caches them, while image/webp decoding and the
+# compile-time sqlx checks run much faster. Our own crates stay unoptimised.
+[profile.dev.package."*"]
+opt-level = 2
