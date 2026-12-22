@@ -41,10 +41,8 @@ fn extract_fenced_json(s: &str) -> Option<&str> {
     // Match ```json\n...\n``` or ```\n...\n```
     let start = if let Some(pos) = s.find("```json") {
         pos + "```json".len()
-    } else if let Some(pos) = s.find("```") {
-        pos + "```".len()
     } else {
-        return None;
+        s.find("```")? + "```".len()
     };
 
     let rest = &s[start..];

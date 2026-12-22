@@ -2,10 +2,23 @@
 
 ## Prerequisites
 
-- **Rust 1.85+** (stable toolchain)
+The easiest route is the Nix dev shell in `flake.nix`, which provides Rust, clippy,
+rustfmt, rust-analyzer, sqlx-cli, cargo-llvm-cov, mdbook and Node.js 22:
+
+```bash
+nix develop          # or, with direnv: put `use flake` in .envrc and `direnv allow`
+```
+
+Without Nix, install these yourself:
+
+- **Rust 1.94+** (stable toolchain)
 - **Node.js 22+** and npm
 - **SQLite 3**
-- **sqlx-cli** — `cargo install sqlx-cli --features sqlite`
+- **sqlx-cli 0.9** — `cargo install sqlx-cli --no-default-features --features sqlite`
+
+On macOS, use the Nix shell: building the sqlx proc-macros with rustup's toolchain and
+Xcode's linker produced dylibs that macOS 27 refused to load ("mis-aligned LINKEDIT
+string pool").
 
 ## Initial Setup
 

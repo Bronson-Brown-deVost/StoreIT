@@ -29,7 +29,7 @@ chrono.workspace = true
 uuid.workspace = true
 
 # Database
-sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite"] }
+sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite"] }
 
 # Session / cookie
 rand = "0.8"
