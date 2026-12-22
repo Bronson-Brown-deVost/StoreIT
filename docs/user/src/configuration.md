@@ -27,8 +27,9 @@ All configuration is done via environment variables. No config file is needed.
 | Variable | Default | Description |
 |---|---|---|
 | `STOREIT_ANTHROPIC_API_KEY` | *(none)* | Anthropic API key for AI identification |
-| `STOREIT_AI_MODEL` | `claude-opus-5-5` | Claude model to use |
+| `STOREIT_AI_MODEL` | `claude-opus-5-6` | Claude model to use |
 | `STOREIT_AI_EFFORT` | `low` | Effort for the API backend (`low` … `max`; `none` to omit) |
+| `STOREIT_AI_ESCALATION_MODEL` | `claude-fable-5-2` | Model for Re-identify on the API backend (`none` to use `STOREIT_AI_MODEL`) |
 | `STOREIT_CLAUDE_PATH` | `claude` | Path to Claude CLI binary (fallback) |
 
 AI identification is optional. Without an API key, the identify feature is disabled but all other features work normally.

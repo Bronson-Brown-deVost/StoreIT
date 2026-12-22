@@ -30,7 +30,13 @@ If no API key is set but the `claude` CLI binary is available, StoreIT shells ou
 
 ## Model Selection
 
-The default model is `claude-opus-5-5`. Override with `STOREIT_AI_MODEL` for different quality/cost tradeoffs (for example `claude-haiku-5-5`, much cheaper). The same model is passed to the CLI backend.
+The default model is `claude-opus-5-6`. Override with `STOREIT_AI_MODEL` for different quality/cost tradeoffs (for example `claude-haiku-5-5`, much cheaper). The same model is passed to the CLI backend.
+
+Re-identify (`POST /identify/correct`, with the user's hint) uses `STOREIT_AI_ESCALATION_MODEL` (default `claude-fable-5-2`) on the API backend, because a first answer was not good enough; `none` keeps it on `STOREIT_AI_MODEL`. The CLI backend always uses `STOREIT_AI_MODEL`.
+
+### Choosing models: `tools/identify-eval`
+
+`eval.py` runs candidate models on a stratified sample of items from a live database, with the server's prompt and image preprocessing, and has a judge model grade the answers blind against each item's saved entry (with control answers to check the judge). `summarize.py` prints per-model accuracy, cost and latency. The run on 2026-12-22 (40 photos) gave: Opus 5.6 92% correct at 1.75¢ a photo; Sonnet 5.6 82–85% at 0.8¢; Haiku 5.5 and Opus 5.5 80% at 0.04¢ and 1.6¢. Three photos defeated every model, Fable 5.2 included; those need the user's hint.
 
 ## Graceful Degradation
 

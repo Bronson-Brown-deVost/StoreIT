@@ -25,6 +25,8 @@ const API_VERSION: &str = "2026-10-21";
 const FALLBACK_BETA: &str = "server-side-fallback-2026-07-01";
 /// Models that accept `fallbacks: "default"`. Others (e.g. Haiku) get none.
 const FALLBACK_MODELS: &[&str] = &[
+    "claude-opus-5-6",
+    "claude-sonnet-5-6",
     "claude-opus-5-5",
     "claude-opus-5",
     "claude-sonnet-5-5",
@@ -40,6 +42,10 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 pub struct AnthropicApiIdentifier {
     api_key: String,
     model: String,
+    /// Model for re-identification with a user hint (the "Re-identify"
+    /// button): a first answer was not good enough, so try a stronger model.
+    /// `None` re-identifies with `model`.
+    escalation_model: Option<String>,
     effort: Option<String>,
     client: reqwest::Client,
     base_url: String,
@@ -65,18 +71,22 @@ impl AnthropicApiIdentifier {
         Self {
             api_key,
             model,
+            escalation_model: None,
             effort,
             client,
             base_url,
         }
     }
 
-    fn uses_fallbacks(&self) -> bool {
-        FALLBACK_MODELS.contains(&self.model.as_str())
+    /// Use `model` instead of the main model for corrections (re-identify).
+    pub fn with_escalation_model(mut self, model: Option<String>) -> Self {
+        self.escalation_model = model;
+        self
     }
 
     async fn call_api(
         &self,
+        model: &str,
         image_data: &[u8],
         mime_type: &str,
         prompt_text: &str,
@@ -93,10 +103,10 @@ impl AnthropicApiIdentifier {
             .map_err(|e| DomainError::Internal(format!("image preprocessing failed: {e}")))?
         };
         let b64 = BASE64.encode(&image_data);
-        let fallbacks = self.uses_fallbacks();
+        let fallbacks = FALLBACK_MODELS.contains(&model);
 
         let body = ApiRequest {
-            model: &self.model,
+            model,
             max_tokens: MAX_TOKENS,
             messages: vec![ApiMessage {
                 role: "user",
@@ -231,7 +241,9 @@ fn extract_text(resp: ApiResponse) -> Result<String> {
 impl ItemIdentifier for AnthropicApiIdentifier {
     async fn identify(&self, image_data: &[u8], mime_type: &str) -> Result<IdentificationResult> {
         let prompt_text = prompt::build_identify_prompt();
-        let raw = self.call_api(image_data, mime_type, &prompt_text).await?;
+        let raw = self
+            .call_api(&self.model, image_data, mime_type, &prompt_text)
+            .await?;
         tracing::debug!(raw_response = %raw, "anthropic api identify response");
         parse_identification_json(&raw)
     }
@@ -243,8 +255,11 @@ impl ItemIdentifier for AnthropicApiIdentifier {
         correction: &str,
     ) -> Result<IdentificationResult> {
         let prompt_text = prompt::build_correction_prompt(correction);
-        let raw = self.call_api(image_data, mime_type, &prompt_text).await?;
-        tracing::debug!(raw_response = %raw, "anthropic api identify_with_correction response");
+        let model = self.escalation_model.as_deref().unwrap_or(&self.model);
+        let raw = self
+            .call_api(model, image_data, mime_type, &prompt_text)
+            .await?;
+        tracing::debug!(model, raw_response = %raw, "anthropic api identify_with_correction response");
         parse_identification_json(&raw)
     }
 }
@@ -466,6 +481,48 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(result.name, "Blue Mug");
+    }
+
+    #[tokio::test]
+    async fn correction_uses_escalation_model_and_identify_does_not() {
+        let (base_url, mut rx) = mock_server(vec![
+            (200, api_success_body(VALID_ID_JSON)),
+            (200, api_success_body(VALID_ID_JSON)),
+        ])
+        .await;
+        let id = identifier(base_url, "claude-opus-5-6", Some("low"))
+            .with_escalation_model(Some("claude-fable-5-2".into()));
+
+        id.identify(b"fake-image", "image/jpeg").await.unwrap();
+        let first = request_body(&rx.recv().await.unwrap());
+        assert_eq!(first["model"], "claude-opus-5-6");
+
+        id.identify_with_correction(b"fake-image", "image/jpeg", "it's a mug")
+            .await
+            .unwrap();
+        let second = request_body(&rx.recv().await.unwrap());
+        assert_eq!(second["model"], "claude-fable-5-2");
+        assert_eq!(second["fallbacks"], "default");
+    }
+
+    #[tokio::test]
+    async fn correction_without_escalation_model_uses_main_model() {
+        let (base_url, mut rx) = mock_server(vec![(200, api_success_body(VALID_ID_JSON))]).await;
+        identifier(base_url, "claude-opus-5-6", Some("low"))
+            .with_escalation_model(None)
+            .identify_with_correction(b"fake-image", "image/jpeg", "it's a mug")
+            .await
+            .unwrap();
+        let body = request_body(&rx.recv().await.unwrap());
+        assert_eq!(body["model"], "claude-opus-5-6");
+    }
+
+    #[test]
+    fn new_5_6_models_use_fallbacks() {
+        for model in ["claude-opus-5-6", "claude-sonnet-5-6"] {
+            assert!(FALLBACK_MODELS.contains(&model), "{model}");
+        }
+        assert!(!FALLBACK_MODELS.contains(&"claude-haiku-5-5"));
     }
 
     #[tokio::test]
