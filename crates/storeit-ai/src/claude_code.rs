@@ -130,7 +130,10 @@ mod tests {
     const VALID_JSON: &str = r#"{"name":"Red Stapler","category":"office supplies","description":"A stapler","aliases":["stapler"],"keywords":["office"],"color":"red","material":"plastic","condition_notes":"good"}"#;
 
     /// Create a temp shell script that outputs given text to stdout and exits with given code.
-    fn make_fake_claude(stdout: &str, exit_code: i32) -> tempfile::NamedTempFile {
+    ///
+    /// Returns a `TempPath` so the write handle is closed: exec-ing a file that
+    /// is still open for writing fails on Linux with ETXTBSY ("Text file busy").
+    fn make_fake_claude(stdout: &str, exit_code: i32) -> tempfile::TempPath {
         let mut script = tempfile::Builder::new()
             .prefix("fake-claude-")
             .suffix(".sh")
@@ -148,11 +151,11 @@ mod tests {
         let perms = std::fs::Permissions::from_mode(0o755);
         std::fs::set_permissions(script.path(), perms).unwrap();
 
-        script
+        script.into_temp_path()
     }
 
     /// Create a fake script that writes to stderr and exits with failure.
-    fn make_failing_claude(stderr_msg: &str) -> tempfile::NamedTempFile {
+    fn make_failing_claude(stderr_msg: &str) -> tempfile::TempPath {
         let mut script = tempfile::Builder::new()
             .prefix("fake-claude-fail-")
             .suffix(".sh")
@@ -166,16 +169,14 @@ mod tests {
         let perms = std::fs::Permissions::from_mode(0o755);
         std::fs::set_permissions(script.path(), perms).unwrap();
 
-        script
+        script.into_temp_path()
     }
 
     #[tokio::test]
     async fn identify_success() {
         let script = make_fake_claude(VALID_JSON, 0);
-        let identifier = ClaudeCodeIdentifier::new(
-            script.path().to_str().unwrap().to_string(),
-            TEST_MODEL.to_string(),
-        );
+        let identifier =
+            ClaudeCodeIdentifier::new(script.to_str().unwrap().to_string(), TEST_MODEL.to_string());
 
         let result = identifier
             .identify(b"fake-image", "image/jpeg")
@@ -189,10 +190,8 @@ mod tests {
     #[tokio::test]
     async fn identify_with_correction_success() {
         let script = make_fake_claude(VALID_JSON, 0);
-        let identifier = ClaudeCodeIdentifier::new(
-            script.path().to_str().unwrap().to_string(),
-            TEST_MODEL.to_string(),
-        );
+        let identifier =
+            ClaudeCodeIdentifier::new(script.to_str().unwrap().to_string(), TEST_MODEL.to_string());
 
         let result = identifier
             .identify_with_correction(b"fake-image", "image/jpeg", "it's a stapler")
@@ -204,10 +203,8 @@ mod tests {
     #[tokio::test]
     async fn identify_nonzero_exit_returns_error() {
         let script = make_failing_claude("something went wrong");
-        let identifier = ClaudeCodeIdentifier::new(
-            script.path().to_str().unwrap().to_string(),
-            TEST_MODEL.to_string(),
-        );
+        let identifier =
+            ClaudeCodeIdentifier::new(script.to_str().unwrap().to_string(), TEST_MODEL.to_string());
 
         let err = identifier
             .identify(b"fake-image", "image/jpeg")
@@ -221,10 +218,8 @@ mod tests {
     #[tokio::test]
     async fn identify_invalid_json_returns_error() {
         let script = make_fake_claude("not valid json at all", 0);
-        let identifier = ClaudeCodeIdentifier::new(
-            script.path().to_str().unwrap().to_string(),
-            TEST_MODEL.to_string(),
-        );
+        let identifier =
+            ClaudeCodeIdentifier::new(script.to_str().unwrap().to_string(), TEST_MODEL.to_string());
 
         let err = identifier
             .identify(b"fake-image", "image/jpeg")
@@ -260,10 +255,8 @@ mod tests {
     async fn identify_fenced_json_output() {
         let fenced = format!("Here is the result:\n```json\n{VALID_JSON}\n```\n");
         let script = make_fake_claude(&fenced, 0);
-        let identifier = ClaudeCodeIdentifier::new(
-            script.path().to_str().unwrap().to_string(),
-            TEST_MODEL.to_string(),
-        );
+        let identifier =
+            ClaudeCodeIdentifier::new(script.to_str().unwrap().to_string(), TEST_MODEL.to_string());
 
         let result = identifier
             .identify(b"fake-image", "image/jpeg")
