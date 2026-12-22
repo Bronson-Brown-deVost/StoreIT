@@ -34,6 +34,14 @@ All configuration is done via environment variables. No config file is needed.
 
 AI identification is optional. Without an API key, the identify feature is disabled but all other features work normally.
 
+## Claude Access (MCP)
+
+| Variable | Default | Description |
+|---|---|---|
+| `STOREIT_MCP_ALLOWED_HOSTS` | `localhost,127.0.0.1,::1` | Comma-separated `Host` values the `/mcp` endpoint accepts; add your public hostname behind a reverse proxy |
+
+See [Claude Access](./claude-access.md).
+
 ## Example `.env` File
 
 ```bash

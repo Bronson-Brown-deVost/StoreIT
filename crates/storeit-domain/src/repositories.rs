@@ -169,6 +169,21 @@ pub trait SessionRepository: Send + Sync {
 }
 
 #[async_trait]
+pub trait ApiTokenRepository: Send + Sync {
+    /// Store a new token with the SHA-256 hex hash of its secret.
+    async fn create(&self, token: ApiToken, token_hash: &str) -> Result<ApiToken>;
+    async fn list_by_user(&self, user_id: Uuid) -> Result<Vec<ApiToken>>;
+    /// Delete one of the user's tokens. Returns false if it was not theirs.
+    async fn delete(&self, id: Uuid, user_id: Uuid) -> Result<bool>;
+    /// Find a token by the hash of its secret. Returns None unless the token
+    /// is unexpired and its user is still a member of its group, so deleting
+    /// a user or removing them from the group revokes their tokens.
+    async fn find_valid_by_hash(&self, token_hash: &str) -> Result<Option<ApiToken>>;
+    async fn touch(&self, id: Uuid) -> Result<()>;
+    async fn delete_all(&self) -> Result<()>;
+}
+
+#[async_trait]
 pub trait SettingsRepository: Send + Sync {
     async fn get(&self, key: &str) -> Result<Option<String>>;
     async fn set(&self, key: &str, value: &str) -> Result<()>;

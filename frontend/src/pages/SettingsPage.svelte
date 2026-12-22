@@ -12,6 +12,7 @@
     type LocationTreeNode,
   } from "~/api";
   import LoadingSpinner from "~/components/LoadingSpinner.svelte";
+  import AccessTokens from "~/components/AccessTokens.svelte";
 
   let exporting = $state(false);
   let exportError = $state<string | null>(null);
@@ -253,6 +254,8 @@
           </button>
         </div>
       </div>
+
+      <AccessTokens />
 
       <!-- Logout -->
       <button

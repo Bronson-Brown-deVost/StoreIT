@@ -44,6 +44,12 @@ pub struct Config {
     pub ai_escalation_model: Option<String>,
     /// Path to the `claude` CLI binary (default: "claude").
     pub claude_code_path: String,
+
+    // MCP
+    /// `Host` header values the MCP endpoint accepts, from the comma-separated
+    /// `STOREIT_MCP_ALLOWED_HOSTS` (default: localhost, 127.0.0.1, ::1). Add
+    /// the public hostname when serving through a reverse proxy.
+    pub mcp_allowed_hosts: Vec<String>,
 }
 
 impl Config {
@@ -102,6 +108,8 @@ impl Config {
             ),
             claude_code_path: std::env::var("STOREIT_CLAUDE_PATH")
                 .unwrap_or_else(|_| "claude".into()),
+
+            mcp_allowed_hosts: parse_hosts(std::env::var("STOREIT_MCP_ALLOWED_HOSTS").ok()),
         })
     }
 
@@ -139,9 +147,38 @@ fn parse_escalation_model(value: Option<String>) -> Option<String> {
     }
 }
 
+/// `STOREIT_MCP_ALLOWED_HOSTS`: comma-separated; unset or empty means loopback only.
+fn parse_hosts(value: Option<String>) -> Vec<String> {
+    let hosts: Vec<String> = value
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|h| !h.is_empty())
+        .map(String::from)
+        .collect();
+    if hosts.is_empty() {
+        vec!["localhost".into(), "127.0.0.1".into(), "::1".into()]
+    } else {
+        hosts
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mcp_hosts_parsing() {
+        assert_eq!(parse_hosts(None), ["localhost", "127.0.0.1", "::1"]);
+        assert_eq!(
+            parse_hosts(Some(" ".into())),
+            ["localhost", "127.0.0.1", "::1"]
+        );
+        assert_eq!(
+            parse_hosts(Some("storeit.example.com, localhost".into())),
+            ["storeit.example.com", "localhost"]
+        );
+    }
 
     #[test]
     fn effort_parsing() {

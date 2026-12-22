@@ -154,6 +154,23 @@ server {
 }
 ```
 
+### MCP endpoint
+
+`/mcp` (see [Claude Access](./claude-access.md)) needs a token, but it is worth keeping it off the internet too. With Caddy, refuse it from anywhere except private networks and Tailscale (`100.64.0.0/10`):
+
+```
+storeit.example.com {
+    @mcp_outside {
+        path /mcp /mcp/*
+        not remote_ip private_ranges 100.64.0.0/10
+    }
+    respond @mcp_outside 404
+    reverse_proxy localhost:8080
+}
+```
+
+If Caddy itself sits behind another proxy or a tunnel, `remote_ip` sees that proxy's address instead of the visitor's; check your access log before relying on this. Also set `STOREIT_MCP_ALLOWED_HOSTS` to your public hostname.
+
 ## Production Checklist
 
 1. Set `STOREIT_SESSION_SECRET` to a random 32+ character string

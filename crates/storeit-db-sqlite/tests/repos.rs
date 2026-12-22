@@ -3277,3 +3277,116 @@ async fn group_delete_all() {
     let all = repo.list_all().await.unwrap();
     assert!(all.is_empty());
 }
+
+// -- API tokens --
+
+fn new_token(user_id: Uuid, expires_at: Option<chrono::DateTime<chrono::Utc>>) -> ApiToken {
+    ApiToken {
+        id: Uuid::new_v4(),
+        user_id,
+        group_id: group_id(),
+        name: "laptop".into(),
+        created_at: chrono::Utc::now(),
+        expires_at,
+        last_used_at: None,
+    }
+}
+
+async fn member_user(pool: &SqlitePool) -> User {
+    let user = create_test_user(pool).await;
+    user_group_repo::SqliteUserGroupRepository::new(pool.clone())
+        .add_member(user.id, group_id(), GroupRole::Member)
+        .await
+        .unwrap();
+    user
+}
+
+#[tokio::test]
+async fn api_token_create_find_and_list() {
+    let pool = test_db().await;
+    let repo = api_token_repo::SqliteApiTokenRepository::new(pool.clone());
+    let user = member_user(&pool).await;
+
+    let created = repo
+        .create(new_token(user.id, None), "hash-a")
+        .await
+        .unwrap();
+    assert_eq!(created.name, "laptop");
+
+    let found = repo.find_valid_by_hash("hash-a").await.unwrap().unwrap();
+    assert_eq!(found.id, created.id);
+    assert_eq!(found.user_id, user.id);
+    assert_eq!(found.group_id, group_id());
+    assert!(repo.find_valid_by_hash("other").await.unwrap().is_none());
+
+    let listed = repo.list_by_user(user.id).await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert!(listed[0].last_used_at.is_none());
+
+    repo.touch(created.id).await.unwrap();
+    let listed = repo.list_by_user(user.id).await.unwrap();
+    assert!(listed[0].last_used_at.is_some());
+}
+
+#[tokio::test]
+async fn api_token_expired_is_not_valid() {
+    let pool = test_db().await;
+    let repo = api_token_repo::SqliteApiTokenRepository::new(pool.clone());
+    let user = member_user(&pool).await;
+    let past = chrono::Utc::now() - chrono::Duration::hours(1);
+    let future = chrono::Utc::now() + chrono::Duration::days(1);
+
+    repo.create(new_token(user.id, Some(past)), "old")
+        .await
+        .unwrap();
+    repo.create(new_token(user.id, Some(future)), "new")
+        .await
+        .unwrap();
+
+    assert!(repo.find_valid_by_hash("old").await.unwrap().is_none());
+    assert!(repo.find_valid_by_hash("new").await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn api_token_delete_only_by_owner() {
+    let pool = test_db().await;
+    let repo = api_token_repo::SqliteApiTokenRepository::new(pool.clone());
+    let owner = member_user(&pool).await;
+    let other = member_user(&pool).await;
+    let token = repo.create(new_token(owner.id, None), "h").await.unwrap();
+
+    assert!(!repo.delete(token.id, other.id).await.unwrap());
+    assert!(repo.find_valid_by_hash("h").await.unwrap().is_some());
+
+    assert!(repo.delete(token.id, owner.id).await.unwrap());
+    assert!(repo.find_valid_by_hash("h").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn api_token_invalid_after_leaving_group() {
+    let pool = test_db().await;
+    let repo = api_token_repo::SqliteApiTokenRepository::new(pool.clone());
+    let user = member_user(&pool).await;
+    repo.create(new_token(user.id, None), "h").await.unwrap();
+
+    user_group_repo::SqliteUserGroupRepository::new(pool.clone())
+        .remove_member(user.id, group_id())
+        .await
+        .unwrap();
+    assert!(repo.find_valid_by_hash("h").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn api_token_removed_with_user() {
+    let pool = test_db().await;
+    let repo = api_token_repo::SqliteApiTokenRepository::new(pool.clone());
+    let user = member_user(&pool).await;
+    repo.create(new_token(user.id, None), "h").await.unwrap();
+
+    user_repo::SqliteUserRepository::new(pool.clone())
+        .delete(user.id)
+        .await
+        .unwrap();
+    assert!(repo.list_by_user(user.id).await.unwrap().is_empty());
+    assert!(repo.find_valid_by_hash("h").await.unwrap().is_none());
+}

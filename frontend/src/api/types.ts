@@ -335,3 +335,23 @@ export interface IdentificationResponse {
   material: string | null;
   condition_notes: string | null;
 }
+
+// -- Access tokens (MCP) --
+
+export interface TokenResponse {
+  id: string;
+  name: string;
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+}
+
+export interface CreatedTokenResponse extends TokenResponse {
+  /** The secret; returned only when the token is created. */
+  token: string;
+}
+
+export interface CreateTokenRequest {
+  name: string;
+  expires_in_days?: number;
+}

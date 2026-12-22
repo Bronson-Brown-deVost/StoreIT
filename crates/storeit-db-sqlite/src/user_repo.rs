@@ -216,6 +216,13 @@ impl UserRepository for SqliteUserRepository {
             .await
             .map_err(|e| DomainError::Database(e.to_string()))?;
 
+        // Delete API tokens
+        sqlx::query(r#"DELETE FROM api_tokens WHERE user_id = ?1"#)
+            .bind(&id_str)
+            .execute(&self.pool)
+            .await
+            .map_err(|e| DomainError::Database(e.to_string()))?;
+
         // Delete user
         sqlx::query(r#"DELETE FROM users WHERE id = ?1"#)
             .bind(&id_str)

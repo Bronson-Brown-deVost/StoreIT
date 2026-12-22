@@ -8,6 +8,7 @@ pub mod locations;
 pub mod nfc;
 pub mod photos;
 pub mod search;
+pub mod tokens;
 
 use storeit_domain::errors::DomainError;
 use uuid::Uuid;

@@ -9,6 +9,7 @@ mod identify_test;
 mod items_test;
 mod local_auth_test;
 mod locations_test;
+mod mcp_test;
 mod nfc_test;
 mod openapi_test;
 mod photos_test;

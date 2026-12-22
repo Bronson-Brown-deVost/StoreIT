@@ -24,6 +24,9 @@ import {
   photoThumbnailUrl,
   search,
   identifyPhoto,
+  listTokens,
+  createToken,
+  deleteToken,
   getAuthMode,
   getMe,
   localLogin,
@@ -330,6 +333,24 @@ describe("API wrapper functions", () => {
     it("deleteNfcTag", async () => {
       await deleteNfcTag("t-1");
       expect(del).toHaveBeenCalledWith("/nfc-tags/t-1");
+    });
+  });
+
+  // -- Access tokens --
+  describe("tokens", () => {
+    it("listTokens", async () => {
+      await listTokens();
+      expect(get).toHaveBeenCalledWith("/tokens");
+    });
+
+    it("createToken posts the name", async () => {
+      await createToken({ name: "MacBook" });
+      expect(post).toHaveBeenCalledWith("/tokens", { name: "MacBook" });
+    });
+
+    it("deleteToken", async () => {
+      await deleteToken("tok-1");
+      expect(del).toHaveBeenCalledWith("/tokens/tok-1");
     });
   });
 });

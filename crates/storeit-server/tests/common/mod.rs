@@ -5,7 +5,8 @@ use sqlx::SqlitePool;
 use storeit_auth::{MockAuthProvider, OidcUserInfo};
 use storeit_domain::entities::{CreateLocalUser, CreateUser, GroupRole, Session};
 use storeit_domain::repositories::{
-    GroupRepository, SessionRepository, SettingsRepository, UserGroupRepository, UserRepository,
+    ApiTokenRepository, GroupRepository, SessionRepository, SettingsRepository,
+    UserGroupRepository, UserRepository,
 };
 use storeit_server::app_state::AppState;
 use storeit_server::extractors::SESSION_COOKIE;
@@ -46,6 +47,9 @@ impl TestApp {
         );
         let session_repo =
             Arc::new(storeit_db_sqlite::session_repo::SqliteSessionRepository::new(pool.clone()));
+        let api_token_repo: Arc<dyn ApiTokenRepository> = Arc::new(
+            storeit_db_sqlite::api_token_repo::SqliteApiTokenRepository::new(pool.clone()),
+        );
         let settings_repo: Arc<dyn SettingsRepository> =
             Arc::new(storeit_db_sqlite::settings_repo::SqliteSettingsRepository::new(pool.clone()));
 
@@ -143,6 +147,8 @@ impl TestApp {
             group_repo,
             user_group_repo,
             session_repo,
+            api_token_repo,
+            mcp_allowed_hosts: vec!["127.0.0.1".into(), "localhost".into()],
             auth_provider: Some(auth_provider),
             auth_mode: storeit_auth::AuthMode::Oidc,
             session_secret: "test-secret-must-be-at-least-32-ch".into(),
@@ -228,6 +234,9 @@ impl AdminTestApp {
         );
         let session_repo: Arc<dyn SessionRepository> =
             Arc::new(storeit_db_sqlite::session_repo::SqliteSessionRepository::new(pool.clone()));
+        let api_token_repo: Arc<dyn ApiTokenRepository> = Arc::new(
+            storeit_db_sqlite::api_token_repo::SqliteApiTokenRepository::new(pool.clone()),
+        );
         let settings_repo: Arc<dyn SettingsRepository> =
             Arc::new(storeit_db_sqlite::settings_repo::SqliteSettingsRepository::new(pool.clone()));
 
@@ -327,6 +336,8 @@ impl AdminTestApp {
             group_repo,
             user_group_repo,
             session_repo,
+            api_token_repo,
+            mcp_allowed_hosts: vec!["127.0.0.1".into(), "localhost".into()],
             auth_provider: None,
             auth_mode: storeit_auth::AuthMode::Local,
             session_secret: "test-secret-must-be-at-least-32-ch".into(),

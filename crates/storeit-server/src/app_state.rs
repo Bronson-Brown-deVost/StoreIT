@@ -158,6 +158,9 @@ pub struct AppState {
     pub group_repo: Arc<dyn GroupRepository>,
     pub user_group_repo: Arc<dyn UserGroupRepository>,
     pub session_repo: Arc<dyn SessionRepository>,
+    pub api_token_repo: Arc<dyn ApiTokenRepository>,
+    /// `Host` values the MCP endpoint accepts (DNS-rebinding protection).
+    pub mcp_allowed_hosts: Vec<String>,
     pub auth_provider: Option<Arc<dyn AuthProvider>>,
     pub auth_mode: AuthMode,
     pub session_secret: String,
@@ -349,9 +352,13 @@ impl AppState {
             user_repo,
             group_repo,
             user_group_repo,
+            api_token_repo: Arc::new(
+                storeit_db_sqlite::api_token_repo::SqliteApiTokenRepository::new(pool.clone()),
+            ),
             session_repo: Arc::new(
                 storeit_db_sqlite::session_repo::SqliteSessionRepository::new(pool),
             ),
+            mcp_allowed_hosts: config.mcp_allowed_hosts.clone(),
             auth_provider,
             auth_mode,
             session_secret: config.session_secret.clone(),
@@ -531,6 +538,7 @@ mod tests {
             ai_model: "claude-opus-5-5".into(),
             ai_effort: Some("low".into()),
             ai_escalation_model: None,
+            mcp_allowed_hosts: vec!["localhost".into()],
             claude_code_path: "claude".into(),
         };
         let _state = AppState::new(&config).await.unwrap();
@@ -565,6 +573,7 @@ mod tests {
             ai_model: "claude-opus-5-5".into(),
             ai_effort: Some("low".into()),
             ai_escalation_model: None,
+            mcp_allowed_hosts: vec!["localhost".into()],
             claude_code_path: "claude".into(),
         };
 
@@ -624,9 +633,13 @@ mod tests {
             user_group_repo: Arc::new(
                 storeit_db_sqlite::user_group_repo::SqliteUserGroupRepository::new(pool.clone()),
             ),
+            api_token_repo: Arc::new(
+                storeit_db_sqlite::api_token_repo::SqliteApiTokenRepository::new(pool.clone()),
+            ),
             session_repo: Arc::new(
                 storeit_db_sqlite::session_repo::SqliteSessionRepository::new(pool),
             ),
+            mcp_allowed_hosts: vec!["localhost".into()],
             auth_provider: None,
             auth_mode: AuthMode::Local,
             session_secret: "test-secret-must-be-at-least-32-ch".into(),

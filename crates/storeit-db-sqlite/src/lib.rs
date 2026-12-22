@@ -1,5 +1,6 @@
 use sqlx::SqlitePool;
 
+pub mod api_token_repo;
 pub mod container_repo;
 pub mod group_repo;
 pub mod item_repo;
@@ -20,7 +21,7 @@ pub struct SqliteDb {
 
 impl SqliteDb {
     /// The schema version that this binary expects.
-    pub const EXPECTED_SCHEMA_VERSION: i64 = 2;
+    pub const EXPECTED_SCHEMA_VERSION: i64 = 3;
 
     pub fn new(pool: SqlitePool) -> Self {
         Self { pool }
