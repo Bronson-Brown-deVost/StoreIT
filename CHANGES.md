@@ -2,6 +2,15 @@
 
 All notable changes to StoreIT are documented in this file.
 
+## [0.2.2] — 2026-12-22
+
+### Fixed
+- AI identification failed on large uploads (phone photos): images are now downscaled to ≤1568px WebP before being sent to the claude CLI
+- The claude CLI backend ignored `STOREIT_AI_MODEL`; it now passes `--model`
+- A duplicate key in Claude's JSON reply (e.g. two `category` fields) no longer causes a 500
+- claude CLI errors now include its stdout, where it reports the real failure
+- `claude_code` tests failed on Linux with ETXTBSY ("Text file busy")
+
 ## [0.2.1] — 2026-03-19
 
 ### Added
