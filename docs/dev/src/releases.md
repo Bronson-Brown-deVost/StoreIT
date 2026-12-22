@@ -12,7 +12,7 @@ version = "0.1.0"
 
 All crates inherit this version via `version.workspace = true`.
 
-**Schema version** is independent — tracked in the `_meta` table as an integer (currently `1`). It only increments when the database schema changes. Defined as `SqliteDb::EXPECTED_SCHEMA_VERSION` in `crates/storeit-db-sqlite/src/lib.rs`.
+**Schema version** is independent — tracked in the `_meta` table as an integer (currently `3`). It only increments when the database schema changes. Defined as `SqliteDb::EXPECTED_SCHEMA_VERSION` in `crates/storeit-db-sqlite/src/lib.rs`.
 
 ## Creating a Release
 

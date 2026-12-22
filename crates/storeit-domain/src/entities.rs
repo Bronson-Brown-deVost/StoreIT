@@ -339,6 +339,21 @@ pub struct Session {
     pub created_at: DateTime<Utc>,
 }
 
+/// A personal access token for read-only machine access (the MCP endpoint).
+/// Only a SHA-256 hash of the secret is stored; the secret itself is shown
+/// to the user once, when the token is created.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ApiToken {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    /// The group the token can read: the user's active group at creation.
+    pub group_id: Uuid,
+    pub name: String,
+    pub created_at: DateTime<Utc>,
+    pub expires_at: Option<DateTime<Utc>>,
+    pub last_used_at: Option<DateTime<Utc>>,
+}
+
 // ---------------------------------------------------------------------------
 // AI Identification (trait defined now, Claude impl in M3)
 // ---------------------------------------------------------------------------

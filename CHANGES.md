@@ -6,6 +6,7 @@ All notable changes to StoreIT are documented in this file.
 
 ### Added
 - Nix dev shell (`flake.nix`) with the full Rust, sqlx-cli and Node toolchain
+- Read-only MCP endpoint (`/mcp`) so Claude Code can search the inventory: tools `search_inventory` (matches with their location path) and `get_item`. Authenticated with personal access tokens created under Settings → Claude Access (hashed, expiring, revocable, scoped to one group, refused by the REST API); setup keeps the token in the macOS keychain. `STOREIT_MCP_ALLOWED_HOSTS` sets the accepted `Host` values. Schema version 2 → 3 (new `api_tokens` table; backups unchanged)
 
 ### Changed
 - Claude API backend brought up to date: API version `2026-10-21`, skips `thinking` blocks in responses (previously a parse error on current models), `max_tokens` 16000, effort setting (`STOREIT_AI_EFFORT`, default `low`), server-side refusal fallbacks, refusal / `max_tokens` errors, retries with `retry-after`, 120 s timeout, and large photos downscaled as on the CLI path

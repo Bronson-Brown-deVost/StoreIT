@@ -338,34 +338,43 @@ pub struct ArchiveData {
     pub nfc_tags: Vec<storeit_domain::entities::NfcTag>,
 }
 
-/// Apply version transforms to in-memory data when schema versions differ.
-/// For v1→v1 this is a no-op. Future versions add match arms here.
+/// Apply version transforms to in-memory data when schema versions differ,
+/// one version step at a time. Only upgrades are supported.
 pub fn transform_data(
     data: &mut ArchiveData,
     from_version: i64,
     to_version: i64,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    if from_version == to_version {
-        return Ok(());
+    if from_version < 1 || from_version > to_version || to_version > 3 {
+        return Err(format!(
+            "unsupported schema version transform: {from_version} -> {to_version}"
+        )
+        .into());
     }
 
-    // v1→v2: Photo now has thumbnail_key and large_key fields (both nullable).
-    // Derive thumbnail_key from storage_key for backward compat.
-    if from_version == 1 && to_version == 2 {
-        for photo in &mut data.photos {
-            if photo.thumbnail_key.is_none() {
-                let stem = photo
-                    .storage_key
-                    .rsplit_once('.')
-                    .map_or(photo.storage_key.as_str(), |(s, _)| s);
-                photo.thumbnail_key = Some(format!("{stem}_thumb.webp"));
+    for step in from_version..to_version {
+        match step {
+            // v1→v2: Photo now has thumbnail_key and large_key fields (both
+            // nullable). Derive thumbnail_key from storage_key for backward compat.
+            1 => {
+                for photo in &mut data.photos {
+                    if photo.thumbnail_key.is_none() {
+                        let stem = photo
+                            .storage_key
+                            .rsplit_once('.')
+                            .map_or(photo.storage_key.as_str(), |(s, _)| s);
+                        photo.thumbnail_key = Some(format!("{stem}_thumb.webp"));
+                    }
+                    // large_key stays None — generated on first access or by migration
+                }
             }
-            // large_key stays None — will be generated on first access or by migration
+            // v2→v3: adds the api_tokens table. Tokens are not part of
+            // backups (like sessions), so archive data is unchanged.
+            2 => {}
+            _ => unreachable!("checked above"),
         }
-        return Ok(());
     }
-
-    Err(format!("unsupported schema version transform: {from_version} -> {to_version}").into())
+    Ok(())
 }
 
 async fn restore_replace(
@@ -379,6 +388,7 @@ async fn restore_replace(
     state.item_repo.delete_all().await?;
     state.container_repo.delete_all().await?;
     state.location_repo.delete_all().await?;
+    state.api_token_repo.delete_all().await?;
     state.session_repo.delete_all().await?;
     state.user_group_repo.delete_all().await?;
     state.group_repo.delete_all().await?;
@@ -616,4 +626,38 @@ fn walk_dir_tar<W: std::io::Write>(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn empty_archive() -> ArchiveData {
+        ArchiveData {
+            users_json: vec![],
+            groups: vec![],
+            memberships: vec![],
+            settings_list: vec![],
+            locations: vec![],
+            containers: vec![],
+            items: vec![],
+            photos: vec![],
+            nfc_tags: vec![],
+        }
+    }
+
+    #[test]
+    fn transform_upgrades_older_archives_to_v3() {
+        for from in [1, 2, 3] {
+            transform_data(&mut empty_archive(), from, 3)
+                .unwrap_or_else(|e| panic!("{from} -> 3: {e}"));
+        }
+    }
+
+    #[test]
+    fn transform_rejects_downgrades_and_unknown_versions() {
+        assert!(transform_data(&mut empty_archive(), 3, 2).is_err());
+        assert!(transform_data(&mut empty_archive(), 4, 3).is_err());
+        assert!(transform_data(&mut empty_archive(), 0, 3).is_err());
+    }
 }

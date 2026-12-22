@@ -30,6 +30,7 @@ use crate::static_files;
         (name = "search", description = "Full-text search"),
         (name = "identify", description = "AI item identification"),
         (name = "nfc", description = "NFC tag management"),
+        (name = "tokens", description = "Access tokens for the read-only MCP endpoint"),
     ),
     components(schemas(
         LocationResponse, CreateLocationRequest, UpdateLocationRequest, LocationTreeNodeResponse,
@@ -47,6 +48,8 @@ use crate::static_files;
         IdentificationResponse,
         NfcTagResponse, CreateNfcTagRequest, AssignNfcTagRequest, NfcResolveResponse,
         ErrorResponse, ErrorDetail,
+        handlers::tokens::CreateTokenRequest, handlers::tokens::TokenResponse,
+        handlers::tokens::CreatedTokenResponse,
     ))
 )]
 struct ApiDoc;
@@ -68,10 +71,12 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .nest("/api/v1/search", handlers::search::router())
         .nest("/api/v1/identify", handlers::identify::router())
         .nest("/api/v1/nfc-tags", handlers::nfc::router())
+        .nest("/api/v1/tokens", handlers::tokens::router())
         .split_for_parts();
 
     router
-        .with_state(state)
+        .with_state(state.clone())
+        .merge(crate::mcp::router(state))
         .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", api))
         .fallback(static_files::static_handler)
         .layer(DefaultBodyLimit::max(50 * 1024 * 1024)) // 50MB for camera photos

@@ -6,5 +6,6 @@ pub mod error;
 pub mod extractors;
 pub mod handlers;
 pub mod interchange;
+pub mod mcp;
 pub mod router;
 pub mod static_files;

@@ -1,6 +1,9 @@
 import { get, post, put, del, postMultipart, fileUrl } from "./client";
 import type {
   AuthModeResponse,
+  TokenResponse,
+  CreatedTokenResponse,
+  CreateTokenRequest,
   MeResponse,
   LocalLoginRequest,
   SwitchGroupRequest,
@@ -262,3 +265,12 @@ export const resolveNfcTagByUid = (uid: string) =>
 
 export const registerAndAssignNfcTag = (req: RegisterAndAssignNfcRequest) =>
   post<NfcTagResponse>("/nfc-tags/register-and-assign", req);
+
+// -- Access tokens (MCP) --
+
+export const listTokens = () => get<TokenResponse[]>("/tokens");
+
+export const createToken = (req: CreateTokenRequest) =>
+  post<CreatedTokenResponse>("/tokens", req);
+
+export const deleteToken = (id: string) => del(`/tokens/${id}`);

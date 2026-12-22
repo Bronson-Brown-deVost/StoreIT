@@ -18,6 +18,7 @@
 - [QR Codes & Print Labels](./qr-codes.md)
 - [NFC Tags](./nfc-tags.md)
 - [AI Identification](./ai-identification.md)
+- [Claude Access (MCP)](./claude-access.md)
 
 # Administration
 
