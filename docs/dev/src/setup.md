@@ -3,7 +3,7 @@
 ## Prerequisites
 
 The easiest route is the Nix dev shell in `flake.nix`, which provides Rust, clippy,
-rustfmt, rust-analyzer, sccache, sqlx-cli, cargo-llvm-cov, mdbook and Node.js 22:
+rustfmt, rust-analyzer, sqlx-cli, cargo-llvm-cov, mdbook and Node.js 22:
 
 ```bash
 nix develop          # or, with direnv: put `use flake` in .envrc and `direnv allow`

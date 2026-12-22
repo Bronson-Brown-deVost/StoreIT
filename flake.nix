@@ -22,7 +22,6 @@
             pkgs.rustfmt
             pkgs.clippy
             pkgs.rust-analyzer
-            pkgs.sccache
             # `make dev-db` / `make prepare`: the offline query cache in .sqlx/ that lets
             # the compile-time-checked sqlx macros build without a live database.
             pkgs.sqlx-cli
@@ -38,8 +37,6 @@
 
           LLVM_COV = "${llvm}/bin/llvm-cov";
           LLVM_PROFDATA = "${llvm}/bin/llvm-profdata";
-          # Declared here so the build doesn't depend on ~/.cargo/config.toml.
-          RUSTC_WRAPPER = "${pkgs.sccache}/bin/sccache";
         };
       });
 }
