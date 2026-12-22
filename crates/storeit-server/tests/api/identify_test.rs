@@ -99,3 +99,44 @@ async fn identify_correct_without_correction_returns_400() {
 
     assert_eq!(resp.status(), 400);
 }
+
+/// Identification calls a paid API, so it must not be open to anyone who can
+/// reach the server.
+#[tokio::test]
+async fn identify_requires_auth() {
+    let app = TestApp::spawn().await;
+    let bare_client = reqwest::Client::new();
+
+    for (path, form) in [
+        (
+            "/api/v1/identify",
+            multipart::Form::new().part(
+                "photo",
+                multipart::Part::bytes(b"fake-image-data".to_vec())
+                    .file_name("test.jpg")
+                    .mime_str("image/jpeg")
+                    .unwrap(),
+            ),
+        ),
+        (
+            "/api/v1/identify/correct",
+            multipart::Form::new()
+                .part(
+                    "photo",
+                    multipart::Part::bytes(b"fake-image-data".to_vec())
+                        .file_name("test.jpg")
+                        .mime_str("image/jpeg")
+                        .unwrap(),
+                )
+                .text("correction", "a pen"),
+        ),
+    ] {
+        let resp = bare_client
+            .post(app.url(path))
+            .multipart(form)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), 401, "{path}");
+    }
+}

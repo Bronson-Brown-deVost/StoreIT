@@ -15,6 +15,9 @@ All notable changes to StoreIT are documented in this file.
 - Dependencies are optimised in dev builds (`[profile.dev.package."*"] opt-level = 2`)
 - async-trait 0.1.89 → 0.1.92 (avoids clippy `double_must_use` errors on newer toolchains)
 
+### Security
+- `POST /api/v1/identify` and `/identify/correct` now require a signed-in user (401 otherwise); before, anyone who could reach the server could spend its Claude API credits
+
 ## [0.2.2] — 2026-12-22
 
 ### Fixed
