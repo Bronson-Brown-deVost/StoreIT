@@ -125,7 +125,7 @@ mod tests {
     use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
 
-    const TEST_MODEL: &str = "claude-haiku-4-5-20251001";
+    const TEST_MODEL: &str = "claude-opus-5-5";
 
     const VALID_JSON: &str = r#"{"name":"Red Stapler","category":"office supplies","description":"A stapler","aliases":["stapler"],"keywords":["office"],"color":"red","material":"plastic","condition_notes":"good"}"#;
 

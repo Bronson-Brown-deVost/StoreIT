@@ -33,8 +33,15 @@ pub struct Config {
     // AI identification
     /// Anthropic API key. When set, the direct API backend is used.
     pub anthropic_api_key: Option<String>,
-    /// AI model to use (default: claude-haiku-4-5-20251001).
+    /// AI model to use (default: claude-opus-5-6).
     pub ai_model: String,
+    /// Effort for the API backend, sent as `output_config.effort`
+    /// (default: "low"; empty or "none" omits it, for models without effort).
+    pub ai_effort: Option<String>,
+    /// Stronger model for re-identification with a user hint, API backend
+    /// only (default: claude-fable-5-2; empty or "none" re-identifies with
+    /// `ai_model`).
+    pub ai_escalation_model: Option<String>,
     /// Path to the `claude` CLI binary (default: "claude").
     pub claude_code_path: String,
 }
@@ -88,7 +95,11 @@ impl Config {
             anthropic_api_key: cli_api_key
                 .or_else(|| std::env::var("STOREIT_ANTHROPIC_API_KEY").ok()),
             ai_model: std::env::var("STOREIT_AI_MODEL")
-                .unwrap_or_else(|_| "claude-haiku-4-5-20251001".into()),
+                .unwrap_or_else(|_| "claude-opus-5-6".into()),
+            ai_effort: parse_effort(std::env::var("STOREIT_AI_EFFORT").ok()),
+            ai_escalation_model: parse_escalation_model(
+                std::env::var("STOREIT_AI_ESCALATION_MODEL").ok(),
+            ),
             claude_code_path: std::env::var("STOREIT_CLAUDE_PATH")
                 .unwrap_or_else(|_| "claude".into()),
         })
@@ -109,9 +120,50 @@ impl Config {
     }
 }
 
+/// `STOREIT_AI_EFFORT`: unset means "low"; empty or "none" means send no effort.
+fn parse_effort(value: Option<String>) -> Option<String> {
+    match value.as_deref().map(str::trim) {
+        None => Some("low".into()),
+        Some("") | Some("none") => None,
+        Some(effort) => Some(effort.to_string()),
+    }
+}
+
+/// `STOREIT_AI_ESCALATION_MODEL`: unset means "claude-fable-5-2"; empty or
+/// "none" means re-identify with the main model.
+fn parse_escalation_model(value: Option<String>) -> Option<String> {
+    match value.as_deref().map(str::trim) {
+        None => Some("claude-fable-5-2".into()),
+        Some("") | Some("none") => None,
+        Some(model) => Some(model.to_string()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn effort_parsing() {
+        assert_eq!(parse_effort(None).as_deref(), Some("low"));
+        assert_eq!(parse_effort(Some("high".into())).as_deref(), Some("high"));
+        assert_eq!(parse_effort(Some(" ".into())), None);
+        assert_eq!(parse_effort(Some("none".into())), None);
+    }
+
+    #[test]
+    fn escalation_model_parsing() {
+        assert_eq!(
+            parse_escalation_model(None).as_deref(),
+            Some("claude-fable-5-2")
+        );
+        assert_eq!(
+            parse_escalation_model(Some("claude-opus-5-6".into())).as_deref(),
+            Some("claude-opus-5-6")
+        );
+        assert_eq!(parse_escalation_model(Some("".into())), None);
+        assert_eq!(parse_escalation_model(Some("none".into())), None);
+    }
 
     #[test]
     fn config_from_env_defaults() {
@@ -124,6 +176,8 @@ mod tests {
             std::env::remove_var("STOREIT_AUTH_CLIENT_ID");
             std::env::remove_var("STOREIT_ANTHROPIC_API_KEY");
             std::env::remove_var("STOREIT_AI_MODEL");
+            std::env::remove_var("STOREIT_AI_EFFORT");
+            std::env::remove_var("STOREIT_AI_ESCALATION_MODEL");
             std::env::remove_var("STOREIT_CLAUDE_PATH");
         }
         let config = Config::from_env().unwrap();
@@ -141,7 +195,12 @@ mod tests {
         assert_eq!(config.auth_group_prefix, "storeit:");
         assert_eq!(config.session_ttl_hours, 24);
         assert!(config.anthropic_api_key.is_none());
-        assert_eq!(config.ai_model, "claude-haiku-4-5-20251001");
+        assert_eq!(config.ai_model, "claude-opus-5-6");
+        assert_eq!(config.ai_effort.as_deref(), Some("low"));
+        assert_eq!(
+            config.ai_escalation_model.as_deref(),
+            Some("claude-fable-5-2")
+        );
         assert_eq!(config.claude_code_path, "claude");
     }
 }

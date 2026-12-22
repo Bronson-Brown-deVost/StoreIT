@@ -8,9 +8,15 @@ All notable changes to StoreIT are documented in this file.
 - Nix dev shell (`flake.nix`) with the full Rust, sqlx-cli and Node toolchain
 
 ### Changed
+- Claude API backend brought up to date: API version `2026-10-21`, skips `thinking` blocks in responses (previously a parse error on current models), `max_tokens` 16000, effort setting (`STOREIT_AI_EFFORT`, default `low`), server-side refusal fallbacks, refusal / `max_tokens` errors, retries with `retry-after`, 120 s timeout, and large photos downscaled as on the CLI path
+- Default model `claude-haiku-4-5-20251001` → `claude-opus-5-6` (best of six models tested on 40 inventory photos, ~1.75¢ a photo; see `tools/identify-eval`)
+- Re-identify uses a stronger model, `STOREIT_AI_ESCALATION_MODEL` (default `claude-fable-5-2`)
 - sqlx 0.8 → 0.9 (offline query cache in `.sqlx/` regenerated); minimum Rust is now 1.94
 - Dependencies are optimised in dev builds (`[profile.dev.package."*"] opt-level = 2`)
 - async-trait 0.1.89 → 0.1.92 (avoids clippy `double_must_use` errors on newer toolchains)
+
+### Security
+- `POST /api/v1/identify` and `/identify/correct` now require a signed-in user (401 otherwise); before, anyone who could reach the server could spend its Claude API credits
 
 ## [0.2.2] — 2026-12-22
 

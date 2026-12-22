@@ -241,13 +241,22 @@ impl AppState {
             &config.anthropic_api_key
         {
             tracing::info!(
-                "AI identification enabled via Anthropic API (model: {})",
-                config.ai_model
+                "AI identification enabled via Anthropic API (model: {}, effort: {}, re-identify model: {})",
+                config.ai_model,
+                config.ai_effort.as_deref().unwrap_or("not sent"),
+                config
+                    .ai_escalation_model
+                    .as_deref()
+                    .unwrap_or(&config.ai_model)
             );
-            Some(Arc::new(storeit_ai::AnthropicApiIdentifier::new(
-                api_key.clone(),
-                config.ai_model.clone(),
-            )))
+            Some(Arc::new(
+                storeit_ai::AnthropicApiIdentifier::new(
+                    api_key.clone(),
+                    config.ai_model.clone(),
+                    config.ai_effort.clone(),
+                )
+                .with_escalation_model(config.ai_escalation_model.clone()),
+            ))
         } else {
             // Try to detect claude CLI on PATH
             match std::process::Command::new(&config.claude_code_path)
@@ -519,7 +528,9 @@ mod tests {
             admin_email: "admin@test.com".into(),
             admin_display_name: "Test Admin".into(),
             anthropic_api_key: None,
-            ai_model: "claude-haiku-4-5-20251001".into(),
+            ai_model: "claude-opus-5-5".into(),
+            ai_effort: Some("low".into()),
+            ai_escalation_model: None,
             claude_code_path: "claude".into(),
         };
         let _state = AppState::new(&config).await.unwrap();
@@ -551,7 +562,9 @@ mod tests {
             admin_email: "admin@test.com".into(),
             admin_display_name: "Test Admin".into(),
             anthropic_api_key: None,
-            ai_model: "claude-haiku-4-5-20251001".into(),
+            ai_model: "claude-opus-5-5".into(),
+            ai_effort: Some("low".into()),
+            ai_escalation_model: None,
             claude_code_path: "claude".into(),
         };
 

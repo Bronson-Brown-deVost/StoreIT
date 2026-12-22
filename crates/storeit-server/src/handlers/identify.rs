@@ -9,6 +9,7 @@ use utoipa_axum::routes;
 use crate::app_state::AppState;
 use crate::dto::*;
 use crate::error::AppError;
+use crate::extractors::AuthContext;
 
 pub fn router() -> OpenApiRouter<Arc<AppState>> {
     OpenApiRouter::new()
@@ -25,10 +26,13 @@ pub fn router() -> OpenApiRouter<Arc<AppState>> {
     responses(
         (status = 200, body = IdentificationResponse),
         (status = 400, body = ErrorResponse),
+        (status = 401, body = ErrorResponse),
         (status = 501, body = ErrorResponse),
     ),
 )]
 pub async fn identify(
+    // Signed-in users only: each call is billed to the server's API key.
+    _auth: AuthContext,
     State(state): State<Arc<AppState>>,
     mut multipart: Multipart,
 ) -> Result<Json<IdentificationResponse>, AppError> {
@@ -80,10 +84,12 @@ pub async fn identify(
     responses(
         (status = 200, body = IdentificationResponse),
         (status = 400, body = ErrorResponse),
+        (status = 401, body = ErrorResponse),
         (status = 501, body = ErrorResponse),
     ),
 )]
 pub async fn identify_correct(
+    _auth: AuthContext,
     State(state): State<Arc<AppState>>,
     mut multipart: Multipart,
 ) -> Result<Json<IdentificationResponse>, AppError> {
