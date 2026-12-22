@@ -8,6 +8,8 @@ All notable changes to StoreIT are documented in this file.
 - Nix dev shell (`flake.nix`) with the full Rust, sqlx-cli and Node toolchain
 
 ### Changed
+- Claude API backend brought up to date: API version `2026-10-21`, skips `thinking` blocks in responses (previously a parse error on current models), `max_tokens` 16000, effort setting (`STOREIT_AI_EFFORT`, default `low`), server-side refusal fallbacks, refusal / `max_tokens` errors, retries with `retry-after`, 120 s timeout, and large photos downscaled as on the CLI path
+- Default model `claude-haiku-4-5-20251001` → `claude-opus-5-5`
 - sqlx 0.8 → 0.9 (offline query cache in `.sqlx/` regenerated); minimum Rust is now 1.94
 - Dependencies are optimised in dev builds (`[profile.dev.package."*"] opt-level = 2`)
 - async-trait 0.1.89 → 0.1.92 (avoids clippy `double_must_use` errors on newer toolchains)
