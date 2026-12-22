@@ -9,11 +9,12 @@ use crate::prompt;
 
 pub struct ClaudeCodeIdentifier {
     claude_path: String,
+    model: String,
 }
 
 impl ClaudeCodeIdentifier {
-    pub fn new(claude_path: String) -> Self {
-        Self { claude_path }
+    pub fn new(claude_path: String, model: String) -> Self {
+        Self { claude_path, model }
     }
 
     async fn run_claude(
@@ -22,8 +23,23 @@ impl ClaudeCodeIdentifier {
         mime_type: &str,
         prompt_text: &str,
     ) -> Result<String> {
+        // Downscale oversized uploads before handing them to Claude. Large
+        // images exceed the model's per-image limits, which makes the CLI try to
+        // resize them via a shell command — disallowed here (Read only) — so it
+        // burns through its turn budget and fails. Doing it ourselves keeps
+        // Claude on the happy path (and cuts token cost + latency).
+        let (image_data, mime_type) = {
+            let data = image_data.to_vec();
+            let mime = mime_type.to_string();
+            tokio::task::spawn_blocking(move || {
+                crate::image_prep::downscale_for_model(&data, &mime)
+            })
+            .await
+            .map_err(|e| DomainError::Internal(format!("image preprocessing failed: {e}")))?
+        };
+
         // Use the correct file extension so Claude CLI recognizes the image format
-        let suffix = match mime_type {
+        let suffix = match mime_type.as_str() {
             "image/png" => ".png",
             "image/gif" => ".gif",
             "image/webp" => ".webp",
@@ -38,7 +54,7 @@ impl ClaudeCodeIdentifier {
 
         let temp_path = temp_file.path().to_path_buf();
 
-        tokio::fs::write(&temp_path, image_data)
+        tokio::fs::write(&temp_path, &image_data)
             .await
             .map_err(|e| DomainError::Internal(format!("failed to write temp image: {e}")))?;
 
@@ -53,6 +69,8 @@ impl ClaudeCodeIdentifier {
             .env_remove("CLAUDECODE")
             .arg("-p")
             .arg(&full_prompt)
+            .arg("--model")
+            .arg(&self.model)
             .arg("--output-format")
             .arg("text")
             .arg("--max-turns")
@@ -64,9 +82,12 @@ impl ClaudeCodeIdentifier {
             .map_err(|e| DomainError::Internal(format!("failed to execute claude CLI: {e}")))?;
 
         if !output.status.success() {
+            // Claude Code reports its real failure (e.g. "Reached max turns") on
+            // stdout, so include both streams to keep failures diagnosable.
             let stderr = String::from_utf8_lossy(&output.stderr);
+            let stdout = String::from_utf8_lossy(&output.stdout);
             return Err(DomainError::Internal(format!(
-                "claude CLI exited with status {}: {stderr}",
+                "claude CLI exited with status {}: {stderr}{stdout}",
                 output.status
             )));
         }
@@ -103,6 +124,8 @@ mod tests {
     use super::*;
     use std::io::Write;
     use std::os::unix::fs::PermissionsExt;
+
+    const TEST_MODEL: &str = "claude-haiku-4-5-20251001";
 
     const VALID_JSON: &str = r#"{"name":"Red Stapler","category":"office supplies","description":"A stapler","aliases":["stapler"],"keywords":["office"],"color":"red","material":"plastic","condition_notes":"good"}"#;
 
@@ -149,7 +172,10 @@ mod tests {
     #[tokio::test]
     async fn identify_success() {
         let script = make_fake_claude(VALID_JSON, 0);
-        let identifier = ClaudeCodeIdentifier::new(script.path().to_str().unwrap().to_string());
+        let identifier = ClaudeCodeIdentifier::new(
+            script.path().to_str().unwrap().to_string(),
+            TEST_MODEL.to_string(),
+        );
 
         let result = identifier
             .identify(b"fake-image", "image/jpeg")
@@ -163,7 +189,10 @@ mod tests {
     #[tokio::test]
     async fn identify_with_correction_success() {
         let script = make_fake_claude(VALID_JSON, 0);
-        let identifier = ClaudeCodeIdentifier::new(script.path().to_str().unwrap().to_string());
+        let identifier = ClaudeCodeIdentifier::new(
+            script.path().to_str().unwrap().to_string(),
+            TEST_MODEL.to_string(),
+        );
 
         let result = identifier
             .identify_with_correction(b"fake-image", "image/jpeg", "it's a stapler")
@@ -175,7 +204,10 @@ mod tests {
     #[tokio::test]
     async fn identify_nonzero_exit_returns_error() {
         let script = make_failing_claude("something went wrong");
-        let identifier = ClaudeCodeIdentifier::new(script.path().to_str().unwrap().to_string());
+        let identifier = ClaudeCodeIdentifier::new(
+            script.path().to_str().unwrap().to_string(),
+            TEST_MODEL.to_string(),
+        );
 
         let err = identifier
             .identify(b"fake-image", "image/jpeg")
@@ -189,7 +221,10 @@ mod tests {
     #[tokio::test]
     async fn identify_invalid_json_returns_error() {
         let script = make_fake_claude("not valid json at all", 0);
-        let identifier = ClaudeCodeIdentifier::new(script.path().to_str().unwrap().to_string());
+        let identifier = ClaudeCodeIdentifier::new(
+            script.path().to_str().unwrap().to_string(),
+            TEST_MODEL.to_string(),
+        );
 
         let err = identifier
             .identify(b"fake-image", "image/jpeg")
@@ -205,7 +240,10 @@ mod tests {
 
     #[tokio::test]
     async fn identify_binary_not_found_returns_error() {
-        let identifier = ClaudeCodeIdentifier::new("/nonexistent/path/to/claude".to_string());
+        let identifier = ClaudeCodeIdentifier::new(
+            "/nonexistent/path/to/claude".to_string(),
+            TEST_MODEL.to_string(),
+        );
 
         let err = identifier
             .identify(b"fake-image", "image/jpeg")
@@ -222,7 +260,10 @@ mod tests {
     async fn identify_fenced_json_output() {
         let fenced = format!("Here is the result:\n```json\n{VALID_JSON}\n```\n");
         let script = make_fake_claude(&fenced, 0);
-        let identifier = ClaudeCodeIdentifier::new(script.path().to_str().unwrap().to_string());
+        let identifier = ClaudeCodeIdentifier::new(
+            script.path().to_str().unwrap().to_string(),
+            TEST_MODEL.to_string(),
+        );
 
         let result = identifier
             .identify(b"fake-image", "image/jpeg")

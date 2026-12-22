@@ -261,6 +261,7 @@ impl AppState {
                     );
                     Some(Arc::new(storeit_ai::ClaudeCodeIdentifier::new(
                         config.claude_code_path.clone(),
+                        config.ai_model.clone(),
                     )))
                 }
                 _ => {

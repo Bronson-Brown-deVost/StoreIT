@@ -1,5 +1,6 @@
 pub mod anthropic;
 pub mod claude_code;
+mod image_prep;
 mod parse;
 pub mod prompt;
 
